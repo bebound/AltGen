@@ -87,16 +87,19 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
      `IPA_VERSION_KEY`; `build_source` stays pure and uses that value,
      falling back to the tag. `version_pattern` is ignored in this mode.
      Downloads are limited to releases that can survive `max_versions`
-     (including same-day releases, whose order depends on the version);
-     failures warn and fall back to the tag.
+     (including same-effective-date releases, whose order depends on the
+     version); failures warn and fall back to the tag.
    - `max_versions` defaults to `1` (newest version only); `0` means all
      versions; the internal "unlimited" sentinel is `None` (see
      `_get_cap`).
-   - Versions sort by published date first, then **numerically** by version
-     (dot-separated segments compared as integers, so `0.3.12` ranks above
-     `0.3.9`); non-numeric segments fall back to string ordering. This
-     keeps same-day release bumps (`0.3.9` → `0.3.12` on one date) ordered
-     correctly.
+   - Versions sort by effective release date first, then **numerically** by
+     version (dot-separated segments compared as integers, so `0.3.12`
+     ranks above `0.3.9`); non-numeric segments fall back to string
+     ordering. Effective release date is `updated_at` for prereleases and
+     `published_at` for normal releases (falling back to the other
+     timestamps when the preferred field is missing). This keeps rolling
+     prereleases (e.g. `nightly`) ordered by when they were refreshed,
+     and same-day release bumps ordered correctly.
    - News follows `max_versions`: one news entry per release, kept only
      when that release still has a version entry after the cap (a multi-IPA
      release's news survives if any of its asset versions is kept). Matching
@@ -106,9 +109,9 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
      kept releases. `news.max_entries` caps further.
    - News `identifier` = `<app-name>-release-<tag>` (the app `name` plus
      the raw release tag, not the v-stripped version); news `date` is the
-     full release timestamp (`YYYY-MM-DDTHH:MM:SSZ`), as are version-entry
-     dates, so sorting newest-first by `date` orders same-day releases
-     correctly.
+     full effective release timestamp (`YYYY-MM-DDTHH:MM:SSZ`), as are
+     version-entry dates, so sorting newest-first by `date` orders
+     same-day releases correctly.
    - News `appID` always comes from `[app] bundle_identifier`; it is not
      separately configurable.
    - `title_template` / `caption_template` support `{name}`, `{version}`,

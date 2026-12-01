@@ -8,6 +8,7 @@ from altgen.source import (
     build_news_entry,
     build_source,
     build_version_entry,
+    effective_release_date,
     extract_match,
     resolve_version,
     serialize,
@@ -35,6 +36,23 @@ def test_short_date():
     assert short_date("2024-01-02T03:04:05Z") == "2024-01-02"
     assert short_date("2024-01-02T03:04:05.000Z") == "2024-01-02"
     assert re.match(r"^\d{4}-\d{2}-\d{2}$", short_date(""))  # now() fallback
+
+
+def test_effective_release_date():
+    normal = make_release(
+        published="2024-01-01T00:00:00Z",
+        created_at="2024-01-02T00:00:00Z",
+        updated_at="2024-01-03T00:00:00Z",
+    )
+    assert effective_release_date(normal) == "2024-01-01T00:00:00Z"
+    prerelease = make_release(
+        prerelease=True,
+        published="2024-01-01T00:00:00Z",
+        created_at="2024-01-02T00:00:00Z",
+        updated_at="2024-01-03T00:00:00Z",
+    )
+    assert effective_release_date(prerelease) == "2024-01-03T00:00:00Z"
+    assert effective_release_date({"prerelease": True, "published_at": "2024-01-01T00:00:00Z"}) == "2024-01-01T00:00:00Z"
 
 
 def test_extract_match_group_and_whole_match():
@@ -296,6 +314,34 @@ def test_versions_sorted_by_date_then_version_desc():
         "2.9.0",
         "2.10.0",
     ]
+
+
+def test_prerelease_uses_updated_at_for_sort_and_output_date():
+    cfg = make_config(
+        versions=VersionsConfig(include_prereleases=True, max_versions=None)
+    )
+    releases = [
+        make_release(
+            tag="v1.0.0",
+            published="2024-03-01T00:00:00Z",
+            created_at="2024-03-01T00:00:00Z",
+        ),
+        make_release(
+            tag="nightly",
+            prerelease=True,
+            published="2023-01-04T14:07:28Z",
+            created_at="2023-01-04T14:07:28Z",
+            updated_at="2024-04-01T00:00:00Z",
+        ),
+    ]
+    data = build_source(cfg, releases)
+    assert [v["version"] for v in data["apps"][0]["versions"]] == [
+        "nightly",
+        "1.0.0",
+    ]
+    assert data["apps"][0]["versions"][0]["date"] == "2024-04-01T00:00:00Z"
+    assert data["news"][0]["identifier"] == "App-release-nightly"
+    assert data["news"][0]["date"] == "2024-04-01T00:00:00Z"
 
 
 def test_version_sort_key_compares_segments_numerically():

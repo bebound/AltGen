@@ -3,7 +3,8 @@
 Fixtures were captured from the PiliPlus release data; the example config
 relies on the default max_versions = 1 (newest version only), so the
 expected apps.json contains a single version entry and its single news
-entry.
+entry. Dates follow effective release date semantics: prereleases use
+updated_at, normal releases use published_at.
 """
 
 from pathlib import Path

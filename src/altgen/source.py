@@ -25,6 +25,26 @@ def iso_datetime(value: str) -> str:
     return value.replace(".000", "")
 
 
+def effective_release_date(release: dict) -> str:
+    """Date used for version/news entries and sorting.
+
+    Prereleases use the release ``updated_at`` because rolling tags keep a
+    stale ``published_at`` while the release is refreshed. Normal releases
+    use ``published_at``. Falls back to the other timestamps when the
+    preferred field is missing.
+    """
+    if release.get("prerelease"):
+        for key in ("updated_at", "published_at", "created_at"):
+            value = release.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+    for key in ("published_at", "created_at", "updated_at"):
+        value = release.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
+
+
 def short_date(value: str) -> str:
     """Return only the date portion (YYYY-MM-DD) of an ISO datetime."""
     return iso_datetime(value).split("T", 1)[0]
@@ -117,7 +137,7 @@ def build_version_entry(
     entry: dict = {"version": version}
     if build_version:
         entry["buildVersion"] = build_version
-    entry["date"] = iso_datetime(release.get("published_at", ""))
+    entry["date"] = iso_datetime(effective_release_date(release))
     entry["localizedDescription"] = release_body
     entry["downloadURL"] = download_url
     entry["size"] = asset.get("size", 0)
@@ -139,7 +159,7 @@ def build_news_entry(
     ``{name}``, ``{version}``, ``{tag}``, and ``{date}`` (humanized, e.g.
     07 Aug 2026) placeholders.
     """
-    published = release.get("published_at", "")
+    published = effective_release_date(release)
     fmt = {
         "name": cfg.app.name,
         "version": version,
@@ -259,8 +279,10 @@ def build_source(
             news_release_idx.append(rel_idx)
 
     # Sort versions by (date, version) desc, keeping their source release
-    # aligned. Versions compare numerically (0.3.12 > 0.3.9), so releases
-    # published the same day still rank in the right order.
+    # aligned. Release dates come from effective_release_date():
+    # prereleases use updated_at, normal releases use published_at.
+    # Versions compare numerically (0.3.12 > 0.3.9), so releases published
+    # the same day still rank in the right order.
     pairs = sorted(
         zip(versions, version_release_idx),
         key=lambda p: (

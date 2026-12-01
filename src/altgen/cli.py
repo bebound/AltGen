@@ -34,6 +34,7 @@ from altgen.merge import MergeError, merge_sources
 from altgen.source import (
     IPA_VERSION_KEY,
     build_source,
+    effective_release_date,
     serialize,
     short_date,
     version_from_tag,
@@ -252,8 +253,10 @@ def _add_ipa_versions(
 
     Only releases that can survive the ``max_versions`` cap are
     downloaded, so a small cap keeps the number of potentially large asset
-    downloads bounded. Releases sharing the cutoff date are included too,
-    since their order depends on the version being fetched. A download or
+    downloads bounded. Releases sharing the cutoff bucket are included
+    too, since their order depends on the version being fetched.
+    Prereleases rank ahead of normal releases, and a prerelease's
+    effective date comes from its IPA asset upload time. A download or
     parse failure leaves the asset unset and ``build_source`` falls back
     to the tag-derived version.
     """
@@ -276,19 +279,17 @@ def _add_ipa_versions(
         if assets:
             candidates.append((release, assets))
 
-    def published(release: dict) -> str:
-        return short_date(release.get("published_at", ""))
+    def sort_key(pair: tuple[dict, list[dict]]) -> str:
+        release, _assets = pair
+        # Mirror build_source's priority: effective release date desc.
+        # Prereleases use updated_at; normal releases use published_at.
+        return short_date(effective_release_date(release))
 
-    candidates.sort(key=lambda pair: published(pair[0]), reverse=True)
+    candidates.sort(key=sort_key, reverse=True)
     cap = config.versions.max_versions
     if cap is not None and len(candidates) > cap:
-        # Keep every release sharing the cutoff date: same-day releases
-        # are ordered by version in build_source, which isn't known until
-        # the IPAs are downloaded.
-        cutoff = published(candidates[cap - 1][0])
-        candidates = [
-            pair for pair in candidates if published(pair[0]) >= cutoff
-        ]
+        cutoff = sort_key(candidates[cap - 1])
+        candidates = [pair for pair in candidates if sort_key(pair) >= cutoff]
 
     for _release, assets in candidates:
         for asset in assets:

@@ -145,10 +145,14 @@ path = "apps.json"               # resolved against THIS file's directory
 
 ### Behavior notes
 
-- Versions are sorted newest-first by `(date, version)`; one version entry
-  per matching release asset. A release with several IPAs produces several
-  entries — sharing one version by default, or one version each when
-  `version_source = "filename"`.
+- Versions are sorted newest-first by `(effective date, version)`; one
+  version entry per matching release asset. A release with several IPAs
+  produces several entries — sharing one version by default, or one
+  version each when `version_source = "filename"`.
+- Effective release date is `updated_at` for prereleases and `published_at`
+  for normal releases (falling back to the other timestamps when the
+  preferred field is missing). This keeps rolling prereleases such as
+  `nightly` ordered by when they were refreshed.
 - The version is the release tag by default (`strip_v_prefix` strips a
   leading `v`). For projects whose tags carry no version (e.g.
   `youproextra-ipa2`), set `version_pattern` to extract it from the release
@@ -173,9 +177,9 @@ path = "apps.json"               # resolved against THIS file's directory
   max_entries` can further cap the list.
 - News entries follow the AltStore spec: `appID` first (the app's
   `bundle_identifier`), a full ISO `date` timestamp
-  (`YYYY-MM-DDTHH:MM:SSZ`, like version entries), `identifier` derived
-  from the app name and release tag (`<app-name>-release-<tag>`), and an
-  optional `imageURL`;
+  (`YYYY-MM-DDTHH:MM:SSZ`, like version entries, using the effective
+  release date), `identifier` derived from the app name and release tag
+  (`<app-name>-release-<tag>`), and an optional `imageURL`;
   `title_template` / `caption_template` support `{name}`, `{version}`,
   `{tag}`, `{date}` placeholders.
 - A release with no matching asset contributes nothing — not even a news
