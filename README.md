@@ -116,6 +116,7 @@ description = ""                 # fallback when a release body is empty
 icon_url = ""                    # falls back to [source].icon_url
 screenshots = ["https://…"]
 tint_color = ""                  # falls back to [source].tint_color
+category = ""                    # optional; one of developer, entertainment, games, lifestyle, other, photo-video, social, utilities
 min_os_version = "14.0"          # omitted from versions when unset
 
 [versions]
@@ -194,7 +195,8 @@ path = "apps.json"               # resolved against THIS file's directory
 altgen [-c PATH] [--repo OWNER/REPO] [--token TOKEN]
        [--name] [--subtitle] [--description] [--icon-url] [--website] [--tint-color]
        [--app-name] [--bundle-id] [--developer-name] [--app-subtitle]
-       [--app-description] [--app-icon-url] [--app-tint-color] [--min-os-version]
+       [--app-description] [--app-icon-url] [--app-tint-color] [--app-category CATEGORY]
+       [--min-os-version]
        [--screenshots URL …] [--include-prereleases] [--max-versions N]
        [-o PATH] [-q] [-v] [--version]
 

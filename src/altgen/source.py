@@ -220,6 +220,8 @@ def build_source(
         app_entry["screenshots"] = list(cfg.app.screenshots)
     if cfg.app.tint_color is not None:
         app_entry["tintColor"] = cfg.app.tint_color
+    if cfg.app.category is not None:
+        app_entry["category"] = cfg.app.category
     app_entry["versions"] = []
     data["apps"].append(app_entry)
 

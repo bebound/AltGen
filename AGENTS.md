@@ -58,7 +58,8 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
    - source root: `name, subtitle, description, iconURL, website,
      tintColor, apps, news`
    - app: `name, bundleIdentifier, developerName, subtitle,
-     localizedDescription, iconURL, screenshots, tintColor, versions`
+     localizedDescription, iconURL, screenshots, tintColor, category,
+     versions`
    - version entry: `version, buildVersion, date, localizedDescription,
      downloadURL, size, minOSVersion`
    - news entry: `appID, title, identifier, caption, date, tintColor,
@@ -68,7 +69,7 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
    (`bundleIdentifier`, `minOSVersion`). Unknown config keys and tables
    are rejected with errors, never silently ignored.
 3. **Optional values are omitted.** A `None` config field produces no
-   JSON key (e.g. `iconURL`, `tintColor`, `imageURL` are absent when
+   JSON key (e.g. `iconURL`, `tintColor`, `category`, `imageURL` are absent when
    unset).
 4. **Pure pipeline.** `build_source(config, releases)` and
    `merge_sources(inputs, source)` are pure functions; tests exercise

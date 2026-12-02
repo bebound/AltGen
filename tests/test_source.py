@@ -201,6 +201,7 @@ def test_source_skeleton_key_order_and_optionals():
             icon_url="https://e.com/icon.png",
             screenshots=("https://e.com/s1.png",),
             tint_color="#ABCDEF",
+            category="utilities",
         ),
     )
     data = build_source(cfg, [])
@@ -224,8 +225,10 @@ def test_source_skeleton_key_order_and_optionals():
         "iconURL",
         "screenshots",
         "tintColor",
+        "category",
         "versions",
     ]
+    assert app["category"] == "utilities"
 
 
 def test_source_omits_unset_optionals():
@@ -236,6 +239,7 @@ def test_source_omits_unset_optionals():
             icon_url="https://e.com/i.png",
             screenshots=(),
             tint_color=None,
+            category=None,
         ),
     )
     data = build_source(cfg, [])
@@ -245,6 +249,7 @@ def test_source_omits_unset_optionals():
     app = data["apps"][0]
     assert "screenshots" not in app
     assert "tintColor" not in app
+    assert "category" not in app
 
 
 def test_drafts_and_prereleases_skipped():

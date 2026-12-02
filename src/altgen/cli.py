@@ -19,6 +19,7 @@ from pathlib import Path
 
 from altgen import __version__
 from altgen.config import (
+    APP_CATEGORIES,
     _TINT_RE,
     AltgenConfig,
     ConfigError,
@@ -108,6 +109,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--app-icon-url", help="app icon URL")
     parser.add_argument("--app-tint-color", metavar="#RRGGBB", help="app tint color")
+    parser.add_argument(
+        "--app-category",
+        choices=list(APP_CATEGORIES),
+        help="app store category",
+    )
     parser.add_argument("--min-os-version", help="minimum iOS version per release")
     parser.add_argument(
         "--screenshots",

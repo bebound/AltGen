@@ -347,7 +347,42 @@ def test_default_config_cli_defaults():
     assert config.output.path == (Path.cwd() / "apps.json").resolve()
     assert config.app.icon_url is None
     assert config.app.tint_color is None
+    assert config.app.category is None
     assert config.versions.max_versions == 1
+
+
+def test_app_category_loaded(tmp_path):
+    toml = MINIMAL_TOML + 'category = "utilities"\n'
+    config = load_config(write_config(tmp_path, toml))
+    assert config.app.category == "utilities"
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        "developer",
+        "entertainment",
+        "games",
+        "lifestyle",
+        "other",
+        "photo-video",
+        "social",
+        "utilities",
+    ],
+)
+def test_app_category_allowed_values(tmp_path, category):
+    toml = MINIMAL_TOML + f'category = "{category}"\n'
+    config = load_config(write_config(tmp_path, toml))
+    assert config.app.category == category
+
+
+def test_app_category_invalid_rejected(tmp_path):
+    toml = MINIMAL_TOML + 'category = "productivity"\n'
+    with pytest.raises(
+        ConfigError,
+        match=r"\[app\] category must be one of: .*; got 'productivity'",
+    ):
+        load_config(write_config(tmp_path, toml))
 
 
 def test_cli_overrides_toml(tmp_path):
@@ -368,6 +403,7 @@ def test_cli_overrides_toml(tmp_path):
         app_description=None,
         app_icon_url=None,
         app_tint_color=None,
+        app_category="games",
         min_os_version="15.0",
         screenshots=None,
         include_prereleases=None,
@@ -378,6 +414,7 @@ def test_cli_overrides_toml(tmp_path):
     assert merged.source.name == "NewSource"
     assert merged.app.name == "NewApp"
     assert merged.app.developer_name == "dev"
+    assert merged.app.category == "games"
     assert merged.app.min_os_version == "15.0"
     assert merged.versions.max_versions == 5
     assert merged.output.path == (Path.cwd() / "out" / "apps.json").resolve()
@@ -405,6 +442,7 @@ def test_cli_overrides_absent_flags_do_not_clobber(tmp_path):
         app_description=None,
         app_icon_url=None,
         app_tint_color=None,
+        app_category=None,
         min_os_version=None,
         screenshots=None,
         include_prereleases=None,

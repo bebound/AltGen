@@ -46,6 +46,18 @@ class SourceConfig:
     tint_color: str | None = None
 
 
+APP_CATEGORIES = (
+    "developer",
+    "entertainment",
+    "games",
+    "lifestyle",
+    "other",
+    "photo-video",
+    "social",
+    "utilities",
+)
+
+
 @dataclass(frozen=True)
 class AppConfig:
     name: str
@@ -56,6 +68,7 @@ class AppConfig:
     icon_url: str | None = None
     screenshots: tuple[str, ...] = ()
     tint_color: str | None = None
+    category: str | None = None
     min_os_version: str | None = None
 
 
@@ -131,6 +144,11 @@ class AltgenConfig:
         ):
             if tint is not None and not _TINT_RE.match(tint):
                 raise ConfigError(f"[{section}] tint_color must be #RRGGBB, got {tint!r}")
+        if self.app.category is not None and self.app.category not in APP_CATEGORIES:
+            allowed = ", ".join(APP_CATEGORIES)
+            raise ConfigError(
+                f"[app] category must be one of: {allowed}; got {self.app.category!r}"
+            )
         try:
             asset_re = re.compile(self.versions.asset_pattern, re.IGNORECASE)
             build_re = re.compile(self.versions.build_version_pattern)
@@ -162,6 +180,7 @@ _TABLES: dict[str, set[str]] = {
         "icon_url",
         "screenshots",
         "tint_color",
+        "category",
         "min_os_version",
     },
     "versions": {
@@ -266,6 +285,18 @@ def _get_template(
     return value
 
 
+def _get_category(table: dict, section: str) -> str | None:
+    value = _get_str(table, "category", section)
+    if value is None:
+        return None
+    if value not in APP_CATEGORIES:
+        allowed = ", ".join(APP_CATEGORIES)
+        raise ConfigError(
+            f"[{section}] category must be one of: {allowed}; got {value!r}"
+        )
+    return value
+
+
 def _get_tint(table: dict, key: str, section: str) -> str | None:
     value = _get_str(table, key, section)
     if value is None:
@@ -336,6 +367,7 @@ def load_config(path: Path) -> AltgenConfig:
         icon_url=_get_str(app_table, "icon_url", "app") or None,
         screenshots=_get_screenshots(app_table, "app"),
         tint_color=_get_tint(app_table, "tint_color", "app"),
+        category=_get_category(app_table, "app"),
         min_os_version=_get_str(app_table, "min_os_version", "app") or None,
     )
     # [app] falls back to [source] for icon and tint color when unset.
@@ -532,6 +564,8 @@ def apply_cli_overrides(config: AltgenConfig, args) -> AltgenConfig:
         app = replace(app, icon_url=args.app_icon_url)
     if get("app_tint_color") is not None:
         app = replace(app, tint_color=args.app_tint_color)
+    if get("app_category") is not None:
+        app = replace(app, category=args.app_category)
     if get("min_os_version") is not None:
         app = replace(app, min_os_version=args.min_os_version)
     if get("screenshots") is not None:

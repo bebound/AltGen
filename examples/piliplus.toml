@@ -27,6 +27,7 @@ screenshots = [
   "https://raw.githubusercontent.com/bggRGjQaUbCoE/PiliPlus/refs/heads/main/assets/screenshots/dynamic.png",
 ]
 tint_color = "#73b480"
+category = "entertainment"
 min_os_version = "14.0"
 
 [versions]
