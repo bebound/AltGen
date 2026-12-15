@@ -82,11 +82,10 @@ class VersionsConfig:
     # being taken from the release tag (which has no version for some
     # projects). Falls back to the tag-derived version on no match.
     version_pattern: str | None = None
-    # Where the version comes from: the release "name" with
-    # version_pattern (default), the IPA asset filename with
-    # version_pattern, or the IPA's own Info.plist (``"ipa"``, for rolling
-    # tags such as ``nightly`` that carry no version).
-    version_source: str = "release"
+    # Where version_pattern is applied: the release tag (default),
+    # release "name", or IPA asset filename. ``"ipa"`` reads the IPA's own
+    # Info.plist for rolling tags such as ``nightly`` that carry no version.
+    version_source: str = "tag"
     max_versions: int | None = 1  # default: latest version only; None = all
 
 
@@ -133,9 +132,9 @@ class AltgenConfig:
             raise ConfigError(
                 f"github repo must be 'owner/name', got {self.github.repo!r}"
             )
-        if self.versions.version_source not in ("release", "filename", "ipa"):
+        if self.versions.version_source not in ("tag", "release", "filename", "ipa"):
             raise ConfigError(
-                f"[versions] version_source must be 'release', 'filename', "
+                f"[versions] version_source must be 'tag', 'release', 'filename', "
                 f"or 'ipa', got {self.versions.version_source!r}"
             )
         for section, tint in (
@@ -391,7 +390,7 @@ def load_config(path: Path) -> AltgenConfig:
         or DEFAULT_BUILD_VERSION_PATTERN,
         version_pattern=_get_str(ver_table, "version_pattern", "versions"),
         version_source=_get_str(ver_table, "version_source", "versions")
-        or "release",
+        or "tag",
         max_versions=_get_cap(
             ver_table, "max_versions", "versions", default=1
         ),

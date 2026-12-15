@@ -120,16 +120,18 @@ category = ""                    # optional; one of developer, entertainment, ga
 min_os_version = "14.0"          # omitted from versions when unset
 
 [versions]
-strip_v_prefix = true            # tag "v1.2.3" → version "1.2.3"
+strip_v_prefix = true            # remove one leading "v" from tag-derived versions
 include_prereleases = false      # drafts are always skipped
 asset_pattern = "\\.ipa$"        # regex, case-insensitive search on asset name
 build_version_pattern = "\\+(\\d+)\\.ipa$"  # group 1 = buildVersion; no match → key omitted
-# version_pattern = "…"         # optional: extract version with this regex instead of the tag
-                                 # (for projects whose tags lack a version); no match → tag-derived version
-# version_source = "release"     # "release" (default, version_pattern on the release name),
-                                 # "filename" (version_pattern on the IPA asset name), or
-                                 # "ipa" (read the version from the IPA's Info.plist;
-                                 # version_pattern is ignored)
+# version_pattern = "…"         # regex for the version: group 1 if present, else full match
+                                 # searched against version_source (default: raw tag);
+                                 # no match → tag-derived version
+# version_source = "tag"         # pattern input: "tag" (default), "release" (release name),
+                                 # "filename" (IPA asset name), or "ipa" (Info.plist;
+                                 # ignores version_pattern)
+# strip_v_prefix affects only tag-derived versions/fallbacks. It does not
+# change the text searched by version_pattern or a version extracted by it.
 max_versions = 1                 # default: newest version only; 0 = all versions
 
 [news]
@@ -154,11 +156,19 @@ path = "apps.json"               # resolved against THIS file's directory
   for normal releases (falling back to the other timestamps when the
   preferred field is missing). This keeps rolling prereleases such as
   `nightly` ordered by when they were refreshed.
-- The version is the release tag by default (`strip_v_prefix` strips a
-  leading `v`). For projects whose tags carry no version (e.g.
-  `youproextra-ipa2`), set `version_pattern` to extract it from the release
-  name or IPA filename instead; on no match the version falls back to the
-  tag-derived value.
+- Version selection uses three related settings:
+  - Without `version_pattern`, the app version comes from the release tag;
+    `strip_v_prefix = true` removes one leading `v` (for example,
+    `v1.2.3` becomes `1.2.3`).
+  - With `version_pattern`, `version_source` chooses the text searched by the
+    regex: the raw tag by default, or the release name / IPA filename when
+    explicitly selected. A match uses capture group 1 when present, otherwise
+    the full match. The extracted value is used as-is; if there is no match,
+    altgen falls back to the tag-derived version, with `strip_v_prefix`
+    applied to that fallback.
+  - `version_source = "ipa"` is a separate mode: altgen reads the IPA's
+    `Info.plist`, ignores `version_pattern`, and falls back to the
+    tag-derived version if it cannot read a version.
 - For rolling tags such as `nightly`, set `version_source = "ipa"`: altgen
   downloads each candidate IPA and reads `CFBundleShortVersionString`
   (falling back to `CFBundleVersion`) from the main app's `Info.plist`,

@@ -548,15 +548,29 @@ def test_custom_asset_pattern():
 
 
 # ---------------------------------------------------------------------------
-# Version extraction from release name / asset filename
+# Version extraction from tag / release name / asset filename
 # ---------------------------------------------------------------------------
+
+def test_version_pattern_uses_tag_by_default():
+    cfg = make_config(versions=VersionsConfig(version_pattern=r"(\d+\.\d+\.\d+)$"))
+    release = make_release(
+        tag="v2.3.4",
+        name="App release 9.9.9",
+        assets=[make_asset("App.ipa")],
+    )
+    data = build_source(cfg, [release])
+    assert data["apps"][0]["versions"][0]["version"] == "2.3.4"
+
 
 def test_version_extracted_from_release_name():
     """A tag without a version (e.g. youproextra-ipa2) is replaced by the
     version in the release name; news identifier uses the raw tag (with the
     app name as a prefix)."""
     cfg = make_config(
-        versions=VersionsConfig(version_pattern=r"_(\d+\.\d+\.\d+)$")
+        versions=VersionsConfig(
+            version_pattern=r"_(\d+\.\d+\.\d+)$",
+            version_source="release",
+        )
     )
     release = make_release(
         tag="youproextra-ipa2",

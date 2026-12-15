@@ -36,7 +36,7 @@ def test_minimal_config_defaults(tmp_path):
     assert config.versions.strip_v_prefix is True
     assert config.versions.include_prereleases is False
     assert config.versions.version_pattern is None  # version from tag
-    assert config.versions.version_source == "release"
+    assert config.versions.version_source == "tag"
     assert config.versions.max_versions == 1  # default: latest version only
     assert config.news.enabled is True
     assert config.news.max_entries is None
@@ -310,11 +310,11 @@ version_source = "filename"
     assert match and match.group(1) == "21.24.3"
 
 
-def test_version_source_defaults_to_release(tmp_path):
+def test_version_source_defaults_to_tag(tmp_path):
     toml = MINIMAL_TOML + '\n[versions]\nversion_pattern = "([0-9]+[.][0-9]+)"\n'
     config = load_config(write_config(tmp_path, toml))
     assert config.versions.version_pattern == "([0-9]+[.][0-9]+)"
-    assert config.versions.version_source == "release"
+    assert config.versions.version_source == "tag"
 
 
 def test_version_source_ipa_loaded(tmp_path):
@@ -333,7 +333,7 @@ def test_invalid_version_source_rejected(tmp_path):
     toml = MINIMAL_TOML + '\n[versions]\nversion_source = "ipa-name"\n'
     with pytest.raises(
         ConfigError,
-        match="version_source must be 'release', 'filename', or 'ipa'",
+        match="version_source must be 'tag', 'release', 'filename', or 'ipa'",
     ):
         load_config(write_config(tmp_path, toml))
 
