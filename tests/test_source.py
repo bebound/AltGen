@@ -128,7 +128,10 @@ def test_build_source_falls_back_to_tag_without_ipa_version():
 # ---------------------------------------------------------------------------
 
 def test_version_entry_key_order_with_build_version():
-    cfg = make_config(app=AppConfig(name="A", bundle_identifier="b", min_os_version="14.0"))
+    cfg = make_config(
+        app=AppConfig(name="A", bundle_identifier="b", min_os_version="14.0"),
+        versions=VersionsConfig(build_version_pattern=r"\+(\d+)\.ipa$"),
+    )
     entry = build_version_entry(
         cfg,
         make_release(tag="v1.0.0"),
@@ -153,7 +156,7 @@ def test_version_entry_omits_build_version_and_min_os():
     entry = build_version_entry(
         cfg,
         make_release(tag="v1.0.0"),
-        make_asset("App.ipa"),
+        make_ipa_asset(),
         "1.0.0",
     )
     assert list(entry.keys()) == [
@@ -279,6 +282,27 @@ def test_prereleases_included_when_configured():
     ]
 
 
+def test_build_version_pattern_uses_selected_source():
+    release = make_release(
+        tag="v1.2.3+11",
+        name="Release build-22",
+        assets=[make_asset("App build-33.ipa")],
+    )
+    for source, expected in (
+        ("tag", "11"),
+        ("release", "22"),
+        ("filename", "33"),
+    ):
+        cfg = make_config(
+            versions=VersionsConfig(
+                build_version_pattern=r"(\d+)(?:\.ipa)?$",
+                build_version_source=source,
+            )
+        )
+        data = build_source(cfg, [release])
+        assert data["apps"][0]["versions"][0]["buildVersion"] == expected
+
+
 def test_release_without_ipa_is_skipped_including_news():
     cfg = make_config()
     releases = [
@@ -297,7 +321,12 @@ def test_empty_tag_skipped():
 
 
 def test_multiple_ipas_yield_multiple_versions_single_news():
-    cfg = make_config(versions=VersionsConfig(max_versions=None))
+    cfg = make_config(
+        versions=VersionsConfig(
+            max_versions=None,
+            build_version_pattern=r"\+(\d+)\.ipa$",
+        )
+    )
     release = make_release(
         tag="v1.0.0",
         assets=[make_ipa_asset(build="1"), make_ipa_asset(build="2")],

@@ -123,7 +123,9 @@ min_os_version = "14.0"          # omitted from versions when unset
 strip_v_prefix = true            # remove one leading "v" from tag-derived versions
 include_prereleases = false      # drafts are always skipped
 asset_pattern = "\\.ipa$"        # regex, case-insensitive search on asset name
-build_version_pattern = "\\+(\\d+)\\.ipa$"  # group 1 = buildVersion; no match → key omitted
+# build_version_pattern = "\\+(\\d+)\\.ipa$"  # optional; group 1 or full match becomes buildVersion
+                                 # unset or no match → buildVersion omitted
+# build_version_source = "filename"  # pattern input: filename (default), tag, or release
 # version_pattern = "…"         # regex for the version: group 1 if present, else full match
                                  # searched against version_source (default: raw tag);
                                  # no match → tag-derived version
@@ -156,6 +158,9 @@ path = "apps.json"               # resolved against THIS file's directory
   for normal releases (falling back to the other timestamps when the
   preferred field is missing). This keeps rolling prereleases such as
   `nightly` ordered by when they were refreshed.
+- `buildVersion` is omitted unless `build_version_pattern` is configured and
+  matches. `build_version_source` selects the text searched by that regex:
+  `filename` (the default), `tag`, or `release` (the release name).
 - Version selection uses three related settings:
   - Without `version_pattern`, the app version comes from the release tag;
     `strip_v_prefix = true` removes one leading `v` (for example,

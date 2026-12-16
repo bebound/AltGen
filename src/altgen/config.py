@@ -20,7 +20,6 @@ _TINT_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
 
 DEFAULT_ASSET_PATTERN = r"\.ipa$"
-DEFAULT_BUILD_VERSION_PATTERN = r"\+(\d+)\.ipa$"
 DEFAULT_NEWS_TITLE_TEMPLATE = "{name} {version} - {date}"
 DEFAULT_NEWS_CAPTION_TEMPLATE = "{name} {version} is available."
 NEWS_TEMPLATE_KEYS = ("name", "version", "tag", "date")
@@ -77,7 +76,10 @@ class VersionsConfig:
     strip_v_prefix: bool = True
     include_prereleases: bool = False
     asset_pattern: str = DEFAULT_ASSET_PATTERN
-    build_version_pattern: str = DEFAULT_BUILD_VERSION_PATTERN
+    # Optional regex; when absent, buildVersion is omitted.
+    build_version_pattern: str | None = None
+    # Source searched by build_version_pattern; defaults to the IPA filename.
+    build_version_source: str = "filename"
     # When set, the app version is extracted with this regex instead of
     # being taken from the release tag (which has no version for some
     # projects). Falls back to the tag-derived version on no match.
@@ -122,7 +124,7 @@ class AltgenConfig:
     output: OutputConfig
     config_dir: Path
     asset_re: re.Pattern = field(init=False)  # matches IPA asset names (IGNORECASE)
-    build_re: re.Pattern = field(init=False)  # extracts buildVersion from filename
+    build_re: re.Pattern | None = field(init=False)  # extracts buildVersion when configured
     version_re: re.Pattern | None = field(init=False)  # extracts version; None = tag-derived
 
     def __post_init__(self) -> None:
@@ -131,6 +133,11 @@ class AltgenConfig:
         if not _REPO_RE.match(self.github.repo):
             raise ConfigError(
                 f"github repo must be 'owner/name', got {self.github.repo!r}"
+            )
+        if self.versions.build_version_source not in ("tag", "release", "filename"):
+            raise ConfigError(
+                "[versions] build_version_source must be 'tag', 'release', "
+                f"or 'filename', got {self.versions.build_version_source!r}"
             )
         if self.versions.version_source not in ("tag", "release", "filename", "ipa"):
             raise ConfigError(
@@ -150,7 +157,11 @@ class AltgenConfig:
             )
         try:
             asset_re = re.compile(self.versions.asset_pattern, re.IGNORECASE)
-            build_re = re.compile(self.versions.build_version_pattern)
+            build_re = (
+                re.compile(self.versions.build_version_pattern)
+                if self.versions.build_version_pattern is not None
+                else None
+            )
             version_re = (
                 re.compile(self.versions.version_pattern)
                 if self.versions.version_pattern is not None
@@ -187,6 +198,7 @@ _TABLES: dict[str, set[str]] = {
         "include_prereleases",
         "asset_pattern",
         "build_version_pattern",
+        "build_version_source",
         "version_pattern",
         "version_source",
         "max_versions",
@@ -386,8 +398,11 @@ def load_config(path: Path) -> AltgenConfig:
         or DEFAULT_ASSET_PATTERN,
         build_version_pattern=_get_str(
             ver_table, "build_version_pattern", "versions"
+        ),
+        build_version_source=_get_str(
+            ver_table, "build_version_source", "versions"
         )
-        or DEFAULT_BUILD_VERSION_PATTERN,
+        or "filename",
         version_pattern=_get_str(ver_table, "version_pattern", "versions"),
         version_source=_get_str(ver_table, "version_source", "versions")
         or "tag",

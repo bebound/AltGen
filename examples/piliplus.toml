@@ -35,6 +35,7 @@ strip_v_prefix = true
 include_prereleases = false
 asset_pattern = "\\.ipa$"
 build_version_pattern = "\\+(\\d+)\\.ipa$"
+build_version_source = "filename" # pattern searches the IPA asset filename
 # The version defaults to the release tag (strip_v_prefix removes a leading "v").
 # If a release tag carries no version (e.g. youproextra-ipa2), configure a
 # match the version from the selected source; on no match it falls back

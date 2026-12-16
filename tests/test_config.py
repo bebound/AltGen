@@ -292,9 +292,23 @@ def test_regexes_compiled():
     config = default_config("owner/App", "App", "com.owner.app")
     assert config.asset_re.search("APP.IPA") is not None
     assert config.asset_re.search("app.txt") is None
-    match = config.build_re.search("App_ios_2.0.6+4915.ipa")
-    assert match and match.group(1) == "4915"
+    assert config.build_re is None
+    assert config.versions.build_version_pattern is None
+    assert config.versions.build_version_source == "filename"
     assert config.version_re is None  # no version_pattern → tag-derived
+
+
+def test_build_version_pattern_source_loaded(tmp_path):
+    toml = MINIMAL_TOML + """
+[versions]
+build_version_pattern = "build-([0-9]+)"
+build_version_source = "release"
+"""
+    config = load_config(write_config(tmp_path, toml))
+    assert config.versions.build_version_pattern == "build-([0-9]+)"
+    assert config.versions.build_version_source == "release"
+    match = config.build_re.search("Release build-812")
+    assert match and match.group(1) == "812"
 
 
 def test_version_pattern_and_source_loaded(tmp_path):
@@ -334,6 +348,15 @@ def test_invalid_version_source_rejected(tmp_path):
     with pytest.raises(
         ConfigError,
         match="version_source must be 'tag', 'release', 'filename', or 'ipa'",
+    ):
+        load_config(write_config(tmp_path, toml))
+
+
+def test_invalid_build_version_source_rejected(tmp_path):
+    toml = MINIMAL_TOML + '\n[versions]\nbuild_version_source = "ipa"\n'
+    with pytest.raises(
+        ConfigError,
+        match="build_version_source must be 'tag', 'release', or 'filename'",
     ):
         load_config(write_config(tmp_path, toml))
 

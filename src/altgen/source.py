@@ -133,7 +133,15 @@ def build_version_entry(
     """One AltStore version entry for one release asset."""
     download_url = asset.get("browser_download_url", "")
     release_body = (release.get("body") or "").strip() or cfg.app.description or ""
-    build_version = extract_match(asset.get("name") or "", cfg.build_re)
+    build_version = ""
+    if cfg.build_re is not None:
+        if cfg.versions.build_version_source == "tag":
+            build_value = release.get("tag_name") or ""
+        elif cfg.versions.build_version_source == "release":
+            build_value = release.get("name") or ""
+        else:
+            build_value = asset.get("name") or ""
+        build_version = extract_match(build_value, cfg.build_re)
 
     entry: dict = {"version": version}
     if build_version:

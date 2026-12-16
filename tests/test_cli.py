@@ -91,7 +91,7 @@ def test_pure_cli_mode_writes_valid_json(tmp_path, run):
     assert data["apps"][0]["developerName"] == "owner"
     versions = data["apps"][0]["versions"]
     assert [v["version"] for v in versions] == ["1.2.3"]
-    assert versions[0]["buildVersion"] == "7"
+    assert "buildVersion" not in versions[0]
     assert f"Wrote {out_path}" in out
 
 
