@@ -85,8 +85,9 @@ class VersionsConfig:
     # projects). Falls back to the tag-derived version on no match.
     version_pattern: str | None = None
     # Where version_pattern is applied: the release tag (default),
-    # release "name", or IPA asset filename. ``"ipa"`` reads the IPA's own
-    # Info.plist for rolling tags such as ``nightly`` that carry no version.
+    # release "name", release description/body, or IPA asset filename.
+    # ``"ipa"`` reads the main app's Info.plist for rolling tags such as
+    # ``nightly`` that carry no version.
     version_source: str = "tag"
     max_versions: int | None = 1  # default: latest version only; None = all
 
@@ -139,10 +140,13 @@ class AltgenConfig:
                 "[versions] build_version_source must be 'tag', 'release', "
                 f"or 'filename', got {self.versions.build_version_source!r}"
             )
-        if self.versions.version_source not in ("tag", "release", "filename", "ipa"):
+        if self.versions.version_source not in (
+            "tag", "release", "release_body", "filename", "ipa"
+        ):
             raise ConfigError(
-                f"[versions] version_source must be 'tag', 'release', 'filename', "
-                f"or 'ipa', got {self.versions.version_source!r}"
+                f"[versions] version_source must be 'tag', 'release', "
+                f"'release_body', 'filename', or 'ipa', "
+                f"got {self.versions.version_source!r}"
             )
         for section, tint in (
             ("source", self.source.tint_color),

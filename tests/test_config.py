@@ -331,6 +331,12 @@ def test_version_source_defaults_to_tag(tmp_path):
     assert config.versions.version_source == "tag"
 
 
+def test_version_source_release_body_loaded(tmp_path):
+    toml = MINIMAL_TOML + '\n[versions]\nversion_source = "release_body"\n'
+    config = load_config(write_config(tmp_path, toml))
+    assert config.versions.version_source == "release_body"
+
+
 def test_version_source_ipa_loaded(tmp_path):
     toml = MINIMAL_TOML + '\n[versions]\nversion_source = "ipa"\n'
     config = load_config(write_config(tmp_path, toml))
@@ -347,7 +353,7 @@ def test_invalid_version_source_rejected(tmp_path):
     toml = MINIMAL_TOML + '\n[versions]\nversion_source = "ipa-name"\n'
     with pytest.raises(
         ConfigError,
-        match="version_source must be 'tag', 'release', 'filename', or 'ipa'",
+        match="version_source must be 'tag', 'release', 'release_body', 'filename', or 'ipa'",
     ):
         load_config(write_config(tmp_path, toml))
 

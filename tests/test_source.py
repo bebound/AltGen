@@ -614,6 +614,31 @@ def test_version_extracted_from_release_name():
     assert news["title"] == "App 1.3.1 - 01 Jan 2024"
 
 
+def test_version_extracted_from_release_body():
+    """release_body searches GitHub's release description/body with the regex."""
+    cfg = make_config(
+        versions=VersionsConfig(
+            version_pattern=r"(?im)^Version:\s*v?(\d+\.\d+\.\d+)$",
+            version_source="release_body",
+        )
+    )
+    release = make_release(
+        tag="nightly",
+        name="Nightly build",
+        body="## Release notes\n\nVersion: v4.5.6\n",
+        assets=[make_asset("App.ipa")],
+    )
+    data = build_source(cfg, [release])
+    entry = data["apps"][0]["versions"][0]
+    assert entry["version"] == "4.5.6"
+    assert data["news"][0]["title"] == "App 4.5.6 - 01 Jan 2024"
+
+    # If the description does not match, preserve the normal tag fallback.
+    release["body"] = "No version listed"
+    fallback = build_source(cfg, [release])
+    assert fallback["apps"][0]["versions"][0]["version"] == "nightly"
+
+
 def test_version_extracted_from_filename_per_asset():
     """version_source = \"filename\": each asset carries its own version."""
     cfg = make_config(

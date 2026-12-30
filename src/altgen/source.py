@@ -89,7 +89,8 @@ def resolve_version(
 
     With ``version_pattern`` configured, extract from the selected
     source (the release tag by default, the release ``name`` for
-    ``version_source = "release"``, or the asset filename for
+    ``version_source = "release"``, the release description/body for
+    ``version_source = "release_body"``, or the asset filename for
     ``version_source = "filename"``). Fall back to the tag-derived version
     when the pattern does not match or is unset. With
     ``version_source = "ipa"``, ``source_value`` is the version preloaded
@@ -266,9 +267,9 @@ def build_source(
             log_skip(f"skip {tag}: no matching assets")
             continue
 
-        # version_pattern is applied to the tag by default. The
-        # release name and asset filename are explicit alternatives; IPA
-        # mode uses the version preloaded by the CLI from Info.plist.
+        # version_pattern is applied to the tag by default. The release
+        # name, description/body, and asset filename are explicit alternatives;
+        # IPA mode uses the version preloaded by the CLI from Info.plist.
         release_versions: list[str] = []
         for asset in ipa_assets:
             if cfg.versions.version_source == "ipa":
@@ -277,6 +278,8 @@ def build_source(
                 source_value = asset.get("name") or ""
             elif cfg.versions.version_source == "release":
                 source_value = release.get("name") or ""
+            elif cfg.versions.version_source == "release_body":
+                source_value = release.get("body") or ""
             else:
                 source_value = tag
             version = resolve_version(cfg, tag_version, source_value)

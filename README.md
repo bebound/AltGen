@@ -129,9 +129,13 @@ asset_pattern = "\\.ipa$"        # regex, case-insensitive search on asset name
 # version_pattern = "…"         # regex for the version: group 1 if present, else full match
                                  # searched against version_source (default: raw tag);
                                  # no match → tag-derived version
-# version_source = "tag"         # pattern input: "tag" (default), "release" (release name),
+# version_source = "tag"         # pattern input: "tag" (default),
+                                 # "release" (release name), "release_body" (description),
                                  # "filename" (IPA asset name), or "ipa" (Info.plist;
                                  # ignores version_pattern)
+# Example: release description contains "Version: v1.2.3":
+# version_pattern = '(?im)^Version:\s*v?(\d+\.\d+\.\d+)'
+# version_source = "release_body"
 # strip_v_prefix affects only tag-derived versions/fallbacks. It does not
 # change the text searched by version_pattern or a version extracted by it.
 max_versions = 1                 # default: newest version only; 0 = all versions
@@ -166,8 +170,11 @@ path = "apps.json"               # resolved against THIS file's directory
     `strip_v_prefix = true` removes one leading `v` (for example,
     `v1.2.3` becomes `1.2.3`).
   - With `version_pattern`, `version_source` chooses the text searched by the
-    regex: the raw tag by default, or the release name / IPA filename when
-    explicitly selected. A match uses capture group 1 when present, otherwise
+    regex: the raw tag by default, the GitHub Release name for `"release"`,
+    the release description/body for `"release_body"`, or the IPA filename
+    for `"filename"`. Use `"release_body"` when the version is written in the
+    release notes. The regex searches the raw description text (including
+    Markdown); a match uses capture group 1 when present, otherwise
     the full match. The extracted value is used as-is; if there is no match,
     altgen falls back to the tag-derived version, with `strip_v_prefix`
     applied to that fallback.
