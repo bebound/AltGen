@@ -43,7 +43,7 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
 - `src/altgen/cli.py` — argparse entry point. Default mode builds from
   GitHub; the `merge` subcommand combines apps.json files. Exit codes:
   `0` success, `1` runtime (GitHub API / IO / write / no matching IPA
-  releases), `2` usage/config.
+  releases / unavailable version after IPA fallback), `2` usage/config.
 - `tests/` — pytest, fully offline. `tests/fixtures/` holds captured
   GitHub API responses.
 - `examples/piliplus.toml` — reference config. `tests/test_equivalence.py`
@@ -76,20 +76,22 @@ Requires Python >= 3.11. The virtualenv is `.venv/`.
    them directly with fixture data.
 5. **Version semantics.**
    - The app `version` defaults to the release tag (minus an optional `v`
-     via `strip_v_prefix`). When `version_pattern` is set, the version is
-     extracted from the release `name` (default) or the asset filename
-     (`version_source = "filename"`) instead; on no match it falls back to
-     the tag-derived value. A release with several IPAs yields one version
-     each under `version_source = "filename"`.
+     via `strip_v_prefix`). When `version_pattern` is set, `version_source`
+     selects the release tag (default), release name (`"release"`), release
+     description/body (`"release_body"`), or asset filename (`"filename"`).
+     A pattern mismatch falls back to the IPA's Info.plist version with a
+     warning; if the IPA version is unavailable, a runtime error names the
+     source and release. A release with several IPAs yields one version each
+     under `version_source = "filename"`.
    - `version_source = "ipa"` handles rolling tags (`nightly`, …): the
      CLI downloads each candidate matching asset, reads
      `CFBundleShortVersionString` (then `CFBundleVersion`) from the main
      app's `Info.plist`, and stores it on the asset under
-     `IPA_VERSION_KEY`; `build_source` stays pure and uses that value,
-     falling back to the tag. `version_pattern` is ignored in this mode.
-     Downloads are limited to releases that can survive `max_versions`
-     (including same-effective-date releases, whose order depends on the
-     version); failures warn and fall back to the tag.
+     `IPA_VERSION_KEY`; `build_source` stays pure and uses that value.
+     `version_pattern` is ignored in this mode. Downloads are limited to
+     releases that can survive `max_versions` (including same-effective-date
+     releases, whose order depends on the version); a missing IPA version for
+     an emitted release is a runtime error.
    - `max_versions` defaults to `1` (newest version only); `0` means all
      versions; the internal "unlimited" sentinel is `None` (see
      `_get_cap`).

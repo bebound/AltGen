@@ -77,7 +77,8 @@ def fetch_ipa_version(url: str, token: str | None = None) -> str:
 
     The asset is streamed into a spooled temporary file, so a large IPA
     does not have to fit in memory. Raises :class:`GithubError` on
-    download errors; callers may fall back to the tag-derived version.
+    download errors; callers decide whether an unavailable IPA version is
+    a fallback opportunity or a runtime error.
     """
     headers = {
         "Accept": "application/octet-stream",

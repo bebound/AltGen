@@ -128,7 +128,7 @@ asset_pattern = "\\.ipa$"        # regex, case-insensitive search on asset name
 # build_version_source = "filename"  # pattern input: filename (default), tag, or release
 # version_pattern = "…"         # regex for the version: group 1 if present, else full match
                                  # searched against version_source (default: raw tag);
-                                 # no match → tag-derived version
+                                 # no match → use IPA version; if unavailable → error
 # version_source = "tag"         # pattern input: "tag" (default),
                                  # "release" (release name), "release_body" (description),
                                  # "filename" (IPA asset name), or "ipa" (Info.plist;
@@ -174,20 +174,20 @@ path = "apps.json"               # resolved against THIS file's directory
     the release description/body for `"release_body"`, or the IPA filename
     for `"filename"`. Use `"release_body"` when the version is written in the
     release notes. The regex searches the raw description text (including
-    Markdown); a match uses capture group 1 when present, otherwise
-    the full match. The extracted value is used as-is; if there is no match,
-    altgen falls back to the tag-derived version, with `strip_v_prefix`
-    applied to that fallback.
+    Markdown); a match uses capture group 1 when present, otherwise the full
+    match. If the regex does not match, altgen tries the IPA's `Info.plist`
+    version and emits a warning when that fallback is used. If the IPA version
+    is also unavailable, altgen reports an error naming the source and release.
   - `version_source = "ipa"` is a separate mode: altgen reads the IPA's
-    `Info.plist`, ignores `version_pattern`, and falls back to the
-    tag-derived version if it cannot read a version.
+    `Info.plist` and ignores `version_pattern`; if it cannot read a version,
+    altgen reports an error instead of using the tag.
 - For rolling tags such as `nightly`, set `version_source = "ipa"`: altgen
   downloads each candidate IPA and reads `CFBundleShortVersionString`
   (falling back to `CFBundleVersion`) from the main app's `Info.plist`,
   so the emitted version matches the build inside the IPA. The tag is
   still used for news identifiers. Downloads are limited to releases that
-  can survive the `max_versions` cap; on a download or parse failure
-  altgen warns and falls back to the tag-derived version. `version_pattern`
+  can survive the `max_versions` cap; if a download or parse fails for a
+  version that would be emitted, altgen reports an error. `version_pattern`
   is ignored in this mode.
 - By default only the newest version is emitted (`max_versions = 1`); set
   `max_versions = 0` (or `--max-versions 0`) to include all versions.
@@ -236,8 +236,8 @@ altgen merge APPS_JSON… [-c PATH] [--name] [--subtitle] [--description]
 - `altgen merge` combines apps.json files; see [Merge sources](#merge-sources).
 - `-v` logs skipped releases (draft / prerelease / no matching assets) to
   stderr; `-q` silences the success message.
-- Exit codes: `0` success, `1` GitHub/IO/write error or no matching IPA
-  releases, `2` usage or configuration error.
+- Exit codes: `0` success, `1` GitHub/IO/write error, no matching IPA
+  releases, or no usable version after IPA fallback; `2` usage or configuration error.
 
 ## Development
 

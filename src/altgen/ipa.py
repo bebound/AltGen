@@ -28,8 +28,8 @@ def read_ipa_version(stream: BinaryIO) -> str:
 
     Prefers ``CFBundleShortVersionString`` and falls back to
     ``CFBundleVersion``. Returns ``""`` when the archive is unreadable or
-    has no usable main app Info.plist, so callers can fall back to the
-    tag-derived version.
+    has no usable main app Info.plist; callers decide how to handle the
+    missing IPA version.
     """
     try:
         with zipfile.ZipFile(stream) as archive:
@@ -41,7 +41,7 @@ def read_ipa_version(stream: BinaryIO) -> str:
             info = plistlib.loads(archive.read(info_name))
     except Exception:
         # A broken or hostile archive must never abort a source build;
-        # callers treat "" as "fall back to the release tag".
+        # callers decide how to handle the missing version.
         return ""
 
     version = info.get("CFBundleShortVersionString") or info.get(

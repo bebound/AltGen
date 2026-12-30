@@ -3,8 +3,8 @@
 Two modes: build a source from GitHub Releases (default), or merge
 existing apps.json files (``altgen merge``).
 
-Exit codes: 0 success, 1 GitHub/IO error or no matching IPA releases,
-2 usage or configuration error.
+Exit codes: 0 success, 1 GitHub/IO error, no matching IPA releases, or
+unavailable version after extraction/IPA fallback; 2 usage or configuration error.
 """
 
 from __future__ import annotations
@@ -33,8 +33,12 @@ from altgen.config import (
 from altgen.github import GithubError, fetch_ipa_version, fetch_releases
 from altgen.merge import MergeError, merge_sources
 from altgen.source import (
+    IPA_VERSION_ERROR_KEY,
     IPA_VERSION_KEY,
+    IPA_VERSION_SKIPPED_KEY,
+    VersionPatternError,
     build_source,
+    extract_match,
     effective_release_date,
     serialize,
     short_date,
@@ -203,21 +207,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"altgen: {exc}", file=sys.stderr)
         return RUNTIME_ERROR
 
-    if config.versions.version_source == "ipa":
-        _add_ipa_versions(
-            releases,
-            config,
-            token,
-            warn=lambda msg: print(
-                f"altgen: warning: {msg}", file=sys.stderr
-            ),
-        )
+    if (
+        config.versions.version_source == "ipa"
+        or config.versions.version_pattern is not None
+    ):
+        _add_ipa_versions(releases, config, token)
 
-    data = build_source(
-        config,
-        releases,
-        log=(lambda msg: print(msg, file=sys.stderr)) if args.verbose else None,
-    )
+    try:
+        data = build_source(
+            config,
+            releases,
+            log=(lambda msg: print(msg, file=sys.stderr))
+            if args.verbose
+            else None,
+            warn=lambda msg: print(f"altgen: warning: {msg}", file=sys.stderr),
+        )
+    except VersionPatternError as exc:
+        print(f"altgen: {exc}", file=sys.stderr)
+        return RUNTIME_ERROR
     versions = data["apps"][0]["versions"]
     if not versions:
         # An empty source is almost always a broken repo or config (no
@@ -249,22 +256,32 @@ def main(argv: list[str] | None = None) -> int:
     return OK
 
 
+def _version_pattern_input(
+    config: AltgenConfig, release: dict, asset: dict
+) -> str:
+    """Text selected by version_pattern for one release asset."""
+    source = config.versions.version_source
+    if source == "release":
+        return release.get("name") or ""
+    if source == "release_body":
+        return release.get("body") or ""
+    if source == "filename":
+        return asset.get("name") or ""
+    return release.get("tag_name") or ""
+
+
 def _add_ipa_versions(
     releases: list[dict],
     config: AltgenConfig,
     token: str | None,
-    warn: Callable[[str], None],
 ) -> None:
-    """Preload each matching asset's version from its IPA's Info.plist.
+    """Preload IPA versions needed directly or as regex fallbacks.
 
-    Only releases that can survive the ``max_versions`` cap are
-    downloaded, so a small cap keeps the number of potentially large asset
-    downloads bounded. Releases sharing the cutoff bucket are included
-    too, since their order depends on the version being fetched.
-    Prereleases rank ahead of normal releases, and a prerelease's
-    effective date comes from its IPA asset upload time. A download or
-    parse failure leaves the asset unset and ``build_source`` falls back
-    to the tag-derived version.
+    Downloads are restricted to releases at or newer than the date cutoff
+    that can survive ``max_versions``. For regex-based version sources, only
+    assets whose selected text does not match the configured pattern need an
+    IPA fallback. The entire cutoff date bucket is included because version
+    values determine ordering within that date.
     """
     candidates: list[tuple[dict, list[dict]]] = []
     for release in releases:
@@ -287,36 +304,56 @@ def _add_ipa_versions(
 
     def sort_key(pair: tuple[dict, list[dict]]) -> str:
         release, _assets = pair
-        # Mirror build_source's priority: effective release date desc.
-        # Prereleases use updated_at; normal releases use published_at.
         return short_date(effective_release_date(release))
 
     candidates.sort(key=sort_key, reverse=True)
+    cutoff = None
     cap = config.versions.max_versions
     if cap is not None and len(candidates) > cap:
         cutoff = sort_key(candidates[cap - 1])
-        candidates = [pair for pair in candidates if sort_key(pair) >= cutoff]
 
-    for _release, assets in candidates:
+    pattern_fallback = (
+        config.versions.version_source != "ipa"
+        and config.versions.version_pattern is not None
+    )
+    for release, release_assets in candidates:
+        if pattern_fallback:
+            assets = [
+                asset
+                for asset in release_assets
+                if not extract_match(
+                    _version_pattern_input(config, release, asset),
+                    config.version_re,
+                )
+            ]
+        else:
+            assets = release_assets
+        if not assets:
+            continue
+
+        if cutoff is not None and sort_key((release, release_assets)) < cutoff:
+            for asset in assets:
+                asset[IPA_VERSION_SKIPPED_KEY] = True
+            continue
+
         for asset in assets:
             url = asset.get("browser_download_url") or ""
+            name = asset.get("name") or url or "<unnamed IPA>"
             if not url:
+                asset[IPA_VERSION_ERROR_KEY] = f"no download URL for {name}"
                 continue
-            name = asset.get("name") or url
             try:
                 version = fetch_ipa_version(url, token)
             except GithubError as exc:
-                warn(
-                    f"cannot read the version from {name}: {exc}; "
-                    "falling back to the release tag"
+                asset[IPA_VERSION_ERROR_KEY] = (
+                    f"could not read a version from {name}: {exc}"
                 )
                 continue
             if version:
                 asset[IPA_VERSION_KEY] = version
             else:
-                warn(
-                    f"no version found in the Info.plist of {name}; "
-                    "falling back to the release tag"
+                asset[IPA_VERSION_ERROR_KEY] = (
+                    f"no version found in the Info.plist of {name}"
                 )
 
 

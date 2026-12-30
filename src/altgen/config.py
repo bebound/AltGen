@@ -82,7 +82,9 @@ class VersionsConfig:
     build_version_source: str = "filename"
     # When set, the app version is extracted with this regex instead of
     # being taken from the release tag (which has no version for some
-    # projects). Falls back to the tag-derived version on no match.
+    # projects). A non-match falls back to the IPA version with a warning;
+    # it is an error if the IPA version is unavailable. IPA mode ignores
+    # this pattern.
     version_pattern: str | None = None
     # Where version_pattern is applied: the release tag (default),
     # release "name", release description/body, or IPA asset filename.

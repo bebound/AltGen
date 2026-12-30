@@ -2,9 +2,12 @@
 
 import re
 
+import pytest
+
 from altgen.config import AppConfig, NewsConfig, SourceConfig, VersionsConfig
 from altgen.source import (
     IPA_VERSION_KEY,
+    VersionPatternError,
     build_news_entry,
     build_source,
     build_version_entry,
@@ -86,17 +89,19 @@ def test_resolve_version_extracts_group_or_whole_match():
     assert resolve_version(whole, "ipa2", "App 1.3.1") == "1.3.1"
 
 
-def test_resolve_version_falls_back_to_tag_on_no_match():
+def test_resolve_version_errors_on_pattern_no_match():
     cfg = make_config(versions=VersionsConfig(version_pattern=r"v(\d+)"))
-    assert resolve_version(cfg, "1.2.3", "YouProExtra_21.24.3_1.3.1") == "1.2.3"
-    assert resolve_version(cfg, "1.2.3", "") == "1.2.3"
+    with pytest.raises(VersionPatternError, match="version_source='tag'"):
+        resolve_version(cfg, "1.2.3", "YouProExtra_21.24.3_1.3.1")
+    with pytest.raises(VersionPatternError):
+        resolve_version(cfg, "1.2.3", "")
 
 
 def test_resolve_version_uses_ipa_version():
     cfg = make_config(versions=VersionsConfig(version_source="ipa"))
     assert resolve_version(cfg, "nightly", "3.8.11") == "3.8.11"
-    # Unreadable IPA → fall back to the tag.
-    assert resolve_version(cfg, "nightly", "") == "nightly"
+    with pytest.raises(VersionPatternError, match="no version could be read"):
+        resolve_version(cfg, "nightly", "")
 
 
 def test_build_source_uses_preloaded_ipa_version():
@@ -113,14 +118,14 @@ def test_build_source_uses_preloaded_ipa_version():
     assert data["news"][0]["title"] == "App 3.8.11 - 01 Jan 2024"
 
 
-def test_build_source_falls_back_to_tag_without_ipa_version():
+def test_build_source_errors_without_ipa_version():
     cfg = make_config(versions=VersionsConfig(version_source="ipa"))
     release = make_release(
         tag="nightly",
         assets=[make_asset("LiveContainer+SideStore.ipa")],
     )
-    data = build_source(cfg, [release])
-    assert data["apps"][0]["versions"][0]["version"] == "nightly"
+    with pytest.raises(VersionPatternError, match="no version could be read"):
+        build_source(cfg, [release])
 
 
 # ---------------------------------------------------------------------------
@@ -633,10 +638,21 @@ def test_version_extracted_from_release_body():
     assert entry["version"] == "4.5.6"
     assert data["news"][0]["title"] == "App 4.5.6 - 01 Jan 2024"
 
-    # If the description does not match, preserve the normal tag fallback.
+    # A missing match is an explicit error rather than a misleading tag value.
     release["body"] = "No version listed"
-    fallback = build_source(cfg, [release])
-    assert fallback["apps"][0]["versions"][0]["version"] == "nightly"
+    with pytest.raises(
+        VersionPatternError,
+        match="version_source='release_body'.*release tag 'nightly'",
+    ):
+        build_source(cfg, [release])
+
+    asset = release["assets"][0]
+    asset[IPA_VERSION_KEY] = "4.5.7"
+    warnings = []
+    fallback = build_source(cfg, [release], warn=warnings.append)
+    assert fallback["apps"][0]["versions"][0]["version"] == "4.5.7"
+    assert len(warnings) == 1
+    assert "using IPA version '4.5.7' instead" in warnings[0]
 
 
 def test_version_extracted_from_filename_per_asset():

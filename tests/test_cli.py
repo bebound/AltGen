@@ -188,6 +188,104 @@ def test_releases_without_matching_asset_error(tmp_path, run):
     assert not out_path.exists()
 
 
+def test_version_pattern_no_match_and_ipa_failure_exits_1(
+    tmp_path, run, monkeypatch
+):
+    config = write_config(
+        tmp_path,
+        MINIMAL_TOML
+        + '''
+[versions]
+version_pattern = "Version: ([0-9.]+)"
+version_source = "release_body"
+''',
+    )
+    def fail_ipa(url, token=None):
+        raise GithubError("cannot read IPA")
+
+    monkeypatch.setattr("altgen.cli.fetch_ipa_version", fail_ipa)
+    out_path = tmp_path / "apps.json"
+    code, out, err, _ = run(
+        ["-c", str(config), "-o", str(out_path)],
+        releases=[
+            make_release(
+                tag="nightly",
+                body="No version in these release notes",
+                assets=[make_asset("App.ipa")],
+            )
+        ],
+    )
+    assert code == 1
+    assert "version_pattern" in err
+    assert "version_source='release_body'" in err
+    assert "release tag 'nightly'" in err
+    assert "IPA fallback failed" in err
+    assert "cannot read IPA" in err
+    assert not out_path.exists()
+
+
+def test_version_pattern_falls_back_to_ipa_with_warning(
+    tmp_path, run, monkeypatch
+):
+    config = write_config(
+        tmp_path,
+        MINIMAL_TOML
+        + '''
+[versions]
+version_pattern = "Version: ([0-9.]+)"
+version_source = "release_body"
+''',
+    )
+    monkeypatch.setattr(
+        "altgen.cli.fetch_ipa_version", lambda url, token=None: "4.5.6"
+    )
+    code, _out, err, _ = run(
+        ["-c", str(config)],
+        releases=[
+            make_release(
+                tag="nightly",
+                body="No version in the release description",
+                assets=[make_asset("App.ipa")],
+            )
+        ],
+    )
+    assert code == 0, err
+    assert "warning" in err
+    assert "using IPA version '4.5.6' instead" in err
+    data = json.loads((tmp_path / "apps.json").read_text())
+    assert data["apps"][0]["versions"][0]["version"] == "4.5.6"
+
+
+def test_version_pattern_match_does_not_download_ipa(tmp_path, run, monkeypatch):
+    config = write_config(
+        tmp_path,
+        MINIMAL_TOML
+        + '''
+[versions]
+version_pattern = "Version: ([0-9.]+)"
+version_source = "release_body"
+''',
+    )
+
+    def unexpected_download(url, token=None):
+        raise AssertionError("IPA should not be downloaded when the regex matches")
+
+    monkeypatch.setattr("altgen.cli.fetch_ipa_version", unexpected_download)
+    code, _out, err, _ = run(
+        ["-c", str(config)],
+        releases=[
+            make_release(
+                tag="nightly",
+                body="Version: 4.5.6",
+                assets=[make_asset("App.ipa")],
+            )
+        ],
+    )
+    assert code == 0, err
+    data = json.loads((tmp_path / "apps.json").read_text())
+    assert data["apps"][0]["versions"][0]["version"] == "4.5.6"
+
+
 def test_github_error_exits_1(monkeypatch, capsys):
     def boom(repo, token=None):
         raise GithubError("repository not found or private: x/y (404)")
@@ -531,7 +629,7 @@ max_versions = 1
     assert [v["version"] for v in data["apps"][0]["versions"]] == ["2.0.0"]
 
 
-def test_version_source_ipa_warns_and_falls_back_on_failure(
+def test_version_source_ipa_errors_when_ipa_version_unavailable(
     tmp_path, run, monkeypatch
 ):
     config = _ipa_config(tmp_path)
@@ -540,8 +638,9 @@ def test_version_source_ipa_warns_and_falls_back_on_failure(
         raise GithubError("boom")
 
     monkeypatch.setattr("altgen.cli.fetch_ipa_version", fake_ipa_version)
+    out_path = tmp_path / "apps.json"
     code, _out, err, _ = run(
-        ["-c", str(config)],
+        ["-c", str(config), "-o", str(out_path)],
         releases=[
             make_release(
                 tag="nightly",
@@ -549,7 +648,7 @@ def test_version_source_ipa_warns_and_falls_back_on_failure(
             )
         ],
     )
-    assert code == 0
-    assert "falling back to the release tag" in err
-    data = json.loads((tmp_path / "apps.json").read_text())
-    assert data["apps"][0]["versions"][0]["version"] == "nightly"
+    assert code == 1
+    assert "no version could be read from the IPA" in err
+    assert "IPA fallback failed" in err
+    assert not out_path.exists()
